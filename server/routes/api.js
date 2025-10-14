@@ -1,32 +1,30 @@
 const express = require('express');
 const Client = require('../models/Client');
 const SavingsRecord = require('../models/SavingsRecord');
+const { auth, checkFreemiumLimit } = require('../middleware/auth');
 const router = express.Router();
 
-// GET all clients
-router.get('/clients', async (req, res) => {
+router.get('/clients', auth, async (req, res) => {
   try {
-    const clients = await Client.find();
+    const clients = await Client.find({ userId: req.user._id });
     res.json(clients);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 });
 
-// GET all savings records
-router.get('/savings', async (req, res) => {
+router.get('/savings', auth, async (req, res) => {
   try {
-    const savings = await SavingsRecord.find();
+    const savings = await SavingsRecord.find({ userId: req.user._id });
     res.json(savings);
   } catch (error) {
     res.status(500).json({ error: error.message });
   }
 });
 
-// GET client by ID
-router.get('/client/:id', async (req, res) => {
+router.get('/client/:id', auth, async (req, res) => {
   try {
-    const client = await Client.findOne({ client_id: req.params.id });
+    const client = await Client.findOne({ userId: req.user._id, client_id: req.params.id });
     if (!client) return res.status(404).json({ error: 'Client not found' });
     res.json(client);
   } catch (error) {
@@ -34,10 +32,10 @@ router.get('/client/:id', async (req, res) => {
   }
 });
 
-// POST new client (for testing/onboarding)
-router.post('/clients', async (req, res) => {
+router.post('/clients', auth, checkFreemiumLimit, async (req, res) => {
   try {
-    const client = new Client(req.body);
+    const clientData = { ...req.body, userId: req.user._id };
+    const client = new Client(clientData);
     await client.save();
     res.status(201).json(client);
   } catch (error) {
@@ -45,22 +43,21 @@ router.post('/clients', async (req, res) => {
   }
 });
 
-// Seed initial data (call this once via POST /api/seed)
-router.post('/seed', async (req, res) => {
+router.post('/seed', auth, async (req, res) => {
   try {
-    // Clear existing data
-    await Client.deleteMany({});
-    await SavingsRecord.deleteMany({});
+    await Client.deleteMany({ userId: req.user._id });
+    await SavingsRecord.deleteMany({ userId: req.user._id });
 
-    // Sample clients
     const sampleClients = [
       {
+        userId: req.user._id,
         client_id: 'client-1',
         company_name: 'Tech Startup Inc.',
         contact_email: 'admin@techstartup.com',
         total_annual_saas_spend: 50000,
         subscriptions: [
           {
+            userId: req.user._id,
             sub_id: 'sub-1',
             tool_name: 'Slack',
             billing_cycle: 'Monthly',
@@ -71,9 +68,10 @@ router.post('/seed', async (req, res) => {
             cancellation_status: 'Active'
           },
           {
+            userId: req.user._id,
             sub_id: 'sub-2',
             tool_name: 'Asana',
-            billing_cycle: 'Annual',
+            billing_cycle: 'Annually',
             cost: 4800,
             renewal_date: new Date('2024-06-10'),
             is_in_use: false,
@@ -81,6 +79,7 @@ router.post('/seed', async (req, res) => {
             cancellation_status: 'Pending Cancellation'
           },
           {
+            userId: req.user._id,
             sub_id: 'sub-3',
             tool_name: 'Zoom',
             billing_cycle: 'Monthly',
@@ -93,15 +92,17 @@ router.post('/seed', async (req, res) => {
         ]
       },
       {
+        userId: req.user._id,
         client_id: 'client-2',
         company_name: 'Digital Agency Co.',
         contact_email: 'finance@digitalagency.com',
         total_annual_saas_spend: 75000,
         subscriptions: [
           {
+            userId: req.user._id,
             sub_id: 'sub-4',
             tool_name: 'Adobe Creative Cloud',
-            billing_cycle: 'Annual',
+            billing_cycle: 'Annually',
             cost: 12000,
             renewal_date: new Date('2024-03-20'),
             is_in_use: true,
@@ -109,6 +110,7 @@ router.post('/seed', async (req, res) => {
             cancellation_status: 'Active'
           },
           {
+            userId: req.user._id,
             sub_id: 'sub-5',
             tool_name: 'HubSpot',
             billing_cycle: 'Monthly',
@@ -122,9 +124,9 @@ router.post('/seed', async (req, res) => {
       }
     ];
 
-    // Sample savings
     const sampleSavings = [
       {
+        userId: req.user._id,
         record_id: 'savings-1',
         client_id: 'client-1',
         saved_amount: 4800,
@@ -134,6 +136,7 @@ router.post('/seed', async (req, res) => {
         our_fee_amount: 720
       },
       {
+        userId: req.user._id,
         record_id: 'savings-2',
         client_id: 'client-2',
         saved_amount: 2400,

@@ -9,7 +9,7 @@ const SubscriptionTab: React.FC<SubscriptionTabProps> = ({ client }) => {
   const formatCurrency = (amount: number): string => {
     return new Intl.NumberFormat('en-US', {
       style: 'currency',
-      currency: 'USD'
+      currency: 'IDR'
     }).format(amount);
   };
 
@@ -66,9 +66,9 @@ const SubscriptionTab: React.FC<SubscriptionTabProps> = ({ client }) => {
                   </td>
                   <td className="px-4 py-3">
                     <span className={`px-2 py-1 rounded-full text-xs ${
-                      subscription.is_in_use 
-                        ? 'bg-green-100 text-green-800' 
-                        : 'bg-red-100 text-red-800'
+                      subscription.is_in_use
+                        ? 'bg-green-400 text-black'
+                        : 'bg-red-400 text-white'
                     }`}>
                       {subscription.is_in_use ? 'In Use' : 'Not Used'}
                     </span>

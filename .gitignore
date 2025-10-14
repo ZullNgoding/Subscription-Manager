@@ -11,6 +11,8 @@ pnpm-debug.log*
 .env
 .env.local
 .env.*.local
+.env.production
+.env.staging
 
 # Build outputs
 dist/
@@ -24,11 +26,45 @@ coverage/
 
 # Cache
 .cache/
+.parcel-cache/
 
 # OS files
 .DS_Store
 Thumbs.db
+*.log
 
 # Editor settings
 .vscode/
 .idea/
+*.swp
+*.swo
+
+# Database files
+*.db
+*.sqlite
+*.sqlite3
+
+# Payment secrets and keys
+stripe/
+paypal/
+
+# Temporary files
+*.tmp
+*.temp
+
+# Package manager lock files (optional - uncomment if you want to ignore)
+# package-lock.json
+# yarn.lock
+# pnpm-lock.yaml
+
+# MongoDB Atlas connection logs
+mongodb-logs/
+
+# SSL certificates
+*.pem
+*.key
+*.crt
+
+# Backup files
+*.bak
+*.backup

@@ -2,23 +2,20 @@ const express = require('express');
 const mongoose = require('mongoose');
 const cors = require('cors');
 const path = require('path');
-require('dotenv').config();  // Load .env (must be first)
+require('dotenv').config();
 
 const app = express();
 const PORT = process.env.PORT || 5000;
 
-// Debug logging (remove in production)
 console.log('Environment loaded:', {
   MONGODB_URI: process.env.MONGODB_URI ? 'Set (hidden for security)' : '❌ UNDEFINED - Fix .env!',
   PORT: PORT,
   NODE_ENV: process.env.NODE_ENV || 'Not set'
 });
 
-// Middleware
 app.use(cors());
 app.use(express.json());
 
-// MongoDB connection function
 const connectDB = async () => {
   if (!process.env.MONGODB_URI) {
     console.error('❌ MONGODB_URI is missing from .env! Add it and restart.');
@@ -38,41 +35,39 @@ const connectDB = async () => {
   }
 };
 
-// Connect to DB
 connectDB();
 
-// API Routes
 const apiRoutes = require('./routes/api');
-app.use('/api', apiRoutes);
+const authRoutes = require('./routes/auth');
+const paymentRoutes = require('./routes/payment');
 
-// Health check
+app.use('/api', apiRoutes);
+app.use('/auth', authRoutes);
+app.use('/payment', paymentRoutes);
+
 app.get('/health', (req, res) => {
-  res.json({ 
-    status: 'OK', 
+  res.json({
+    status: 'OK',
     db: mongoose.connection.readyState === 1 ? 'Connected' : 'Disconnected',
-    env: process.env.NODE_ENV 
+    env: process.env.NODE_ENV
   });
 });
 
-// Production static serving
 if (process.env.NODE_ENV === 'production') {
   app.use(express.static(path.join(__dirname, '../client/build')));
   app.get('*', (req, res) => res.sendFile(path.join(__dirname, '../client/build/index.html')));
 }
 
-// Global error handler
 app.use((err, req, res, next) => {
   console.error('Server Error:', err);
   res.status(500).json({ error: 'Internal server error' });
 });
 
-// Start server
 const server = app.listen(PORT, () => {
   console.log(`🚀 Server running on http://localhost:${PORT}`);
   console.log(`📊 Health check: http://localhost:${PORT}/health`);
 });
 
-// Graceful shutdown
 process.on('SIGINT', async () => {
   console.log('\n🛑 Shutting down...');
   await mongoose.connection.close();
