@@ -14,16 +14,19 @@ paypal.configure({
 
 router.post('/create-stripe-session', auth, async (req, res) => {
   try {
+    const { subscriptionType = 'annual' } = req.body;
+    const amount = subscriptionType === 'monthly' ? 6000 : 57600; // $60 or $576
+
     const session = await stripe.checkout.sessions.create({
       payment_method_types: ['card'],
       line_items: [{
         price_data: {
           currency: 'usd',
           product_data: {
-            name: 'Premium Subscription',
-            description: 'Unlimited clients and advanced features'
+            name: `Premium Subscription (${subscriptionType})`,
+            description: `Premium access with ${subscriptionType} billing`
           },
-          unit_amount: 10000,
+          unit_amount: amount,
         },
         quantity: 1,
       }],
@@ -31,7 +34,8 @@ router.post('/create-stripe-session', auth, async (req, res) => {
       success_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/success?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/cancel`,
       metadata: {
-        userId: req.user._id.toString()
+        userId: req.user._id.toString(),
+        subscriptionType
       }
     });
 
@@ -54,16 +58,19 @@ router.post('/stripe-webhook', express.raw({ type: 'application/json' }), async 
   if (event.type === 'checkout.session.completed') {
     const session = event.data.object;
     const userId = session.metadata.userId;
+    const subscriptionType = session.metadata.subscriptionType || 'annual';
+    const amount = subscriptionType === 'monthly' ? 60 : 576;
 
     await User.findByIdAndUpdate(userId, { subscriptionStatus: 'premium' });
 
     const payment = new Payment({
       userId,
-      amount: 100,
+      amount,
       currency: 'USD',
       paymentMethod: 'stripe',
       transactionId: session.id,
-      status: 'completed'
+      status: 'completed',
+      subscriptionType
     });
     await payment.save();
   }
@@ -72,30 +79,33 @@ router.post('/stripe-webhook', express.raw({ type: 'application/json' }), async 
 });
 
 router.post('/create-paypal-payment', auth, async (req, res) => {
+  const { subscriptionType = 'annual' } = req.body;
+  const amount = subscriptionType === 'monthly' ? '60.00' : '576.00';
+
   const create_payment_json = {
     intent: 'sale',
     payer: {
       payment_method: 'paypal'
     },
     redirect_urls: {
-      return_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/success`,
+      return_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/success?subscriptionType=${subscriptionType}`,
       cancel_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/cancel`
     },
     transactions: [{
       item_list: {
         items: [{
-          name: 'Premium Subscription',
-          sku: 'premium-sub',
-          price: '100.00',
+          name: `Premium Subscription (${subscriptionType})`,
+          sku: `premium-${subscriptionType}`,
+          price: amount,
           currency: 'USD',
           quantity: 1
         }]
       },
       amount: {
         currency: 'USD',
-        total: '100.00'
+        total: amount
       },
-      description: 'Premium subscription for unlimited clients'
+      description: `Premium subscription with ${subscriptionType} billing`
     }]
   };
 
@@ -110,14 +120,15 @@ router.post('/create-paypal-payment', auth, async (req, res) => {
 });
 
 router.get('/paypal-success', auth, async (req, res) => {
-  const { paymentId, PayerID } = req.query;
+  const { paymentId, PayerID, subscriptionType = 'annual' } = req.query;
+  const amount = subscriptionType === 'monthly' ? '60.00' : '576.00';
 
   const execute_payment_json = {
     payer_id: PayerID,
     transactions: [{
       amount: {
         currency: 'USD',
-        total: '100.00'
+        total: amount
       }
     }]
   };
@@ -130,11 +141,12 @@ router.get('/paypal-success', auth, async (req, res) => {
 
       const newPayment = new Payment({
         userId: req.user._id,
-        amount: 100,
+        amount: parseFloat(amount),
         currency: 'USD',
         paymentMethod: 'paypal',
         transactionId: paymentId,
-        status: 'completed'
+        status: 'completed',
+        subscriptionType
       });
       await newPayment.save();
 

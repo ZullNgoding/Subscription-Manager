@@ -44,4 +44,25 @@ const checkFreemiumLimit = async (req, res, next) => {
   }
 };
 
-module.exports = { auth, checkFreemiumLimit };
+const checkSubscriptionLimit = async (req, res, next) => {
+  try {
+    const Client = require('../models/Client');
+    const clients = await Client.find({ userId: req.user._id });
+    const totalSubscriptions = clients.reduce((sum, client) => sum + client.subscriptions.length, 0);
+
+    const limit = req.user.subscriptionStatus === 'premium' ? 10 : 2;
+
+    if (totalSubscriptions >= limit) {
+      return res.status(403).json({
+        error: `Subscription limit reached (${limit}). Upgrade to premium for more.`,
+        upgradeRequired: req.user.subscriptionStatus !== 'premium'
+      });
+    }
+
+    next();
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+};
+
+module.exports = { auth, checkFreemiumLimit, checkSubscriptionLimit };

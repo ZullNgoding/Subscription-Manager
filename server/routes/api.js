@@ -1,7 +1,7 @@
 const express = require('express');
 const Client = require('../models/Client');
 const SavingsRecord = require('../models/SavingsRecord');
-const { auth, checkFreemiumLimit } = require('../middleware/auth');
+const { auth, checkFreemiumLimit, checkSubscriptionLimit } = require('../middleware/auth');
 const router = express.Router();
 
 router.get('/clients', auth, async (req, res) => {
@@ -152,6 +152,90 @@ router.post('/seed', auth, async (req, res) => {
 
     res.json({ message: 'Data seeded successfully' });
   } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+// Subscription CRUD routes
+router.get('/subscriptions/:clientId', auth, async (req, res) => {
+  try {
+    const client = await Client.findOne({ userId: req.user._id, client_id: req.params.clientId });
+    if (!client) return res.status(404).json({ error: 'Client not found' });
+    res.json(client.subscriptions);
+  } catch (error) {
+    res.status(500).json({ error: error.message });
+  }
+});
+
+router.post('/subscriptions/:clientId', auth, checkSubscriptionLimit, async (req, res) => {
+  try {
+    const client = await Client.findOne({ userId: req.user._id, client_id: req.params.clientId });
+    if (!client) return res.status(404).json({ error: 'Client not found' });
+
+    const newSubscription = {
+      userId: req.user._id,
+      sub_id: `sub-${Date.now()}`,
+      ...req.body
+    };
+
+    client.subscriptions.push(newSubscription);
+    await client.save();
+
+    res.status(201).json(newSubscription);
+  } catch (error) {
+    res.status(400).json({ error: error.message });
+  }
+});
+
+router.put('/subscriptions/:clientId/:subId', auth, async (req, res) => {
+  try {
+    console.log('PUT request:', req.params.clientId, req.params.subId, req.body);
+    const client = await Client.findOne({ userId: req.user._id, client_id: req.params.clientId });
+    if (!client) return res.status(404).json({ error: 'Client not found' });
+
+    console.log('Client found:', client.company_name);
+    console.log('Subscriptions:', client.subscriptions.map(s => s.sub_id));
+
+    const subscription = client.subscriptions.find(sub => sub.sub_id === req.params.subId);
+    if (!subscription) {
+      console.log('Subscription not found for sub_id:', req.params.subId);
+      return res.status(404).json({ error: 'Subscription not found' });
+    }
+
+    console.log('Found subscription:', subscription);
+    Object.assign(subscription, req.body);
+    await client.save();
+
+    res.json(subscription);
+  } catch (error) {
+    console.error('PUT error:', error);
+    res.status(400).json({ error: error.message });
+  }
+});
+
+router.delete('/subscriptions/:clientId/:subId', auth, async (req, res) => {
+  try {
+    console.log('DELETE request:', req.params.clientId, req.params.subId);
+    const client = await Client.findOne({ userId: req.user._id, client_id: req.params.clientId });
+    if (!client) return res.status(404).json({ error: 'Client not found' });
+
+    console.log('Client found:', client.company_name);
+    console.log('Subscriptions before:', client.subscriptions.map(s => s.sub_id));
+
+    const initialLength = client.subscriptions.length;
+    client.subscriptions = client.subscriptions.filter(sub => sub.sub_id !== req.params.subId);
+
+    if (client.subscriptions.length === initialLength) {
+      console.log('No subscription removed for sub_id:', req.params.subId);
+      return res.status(404).json({ error: 'Subscription not found' });
+    }
+
+    await client.save();
+    console.log('Subscriptions after:', client.subscriptions.map(s => s.sub_id));
+
+    res.json({ message: 'Subscription deleted successfully' });
+  } catch (error) {
+    console.error('DELETE error:', error);
     res.status(500).json({ error: error.message });
   }
 });

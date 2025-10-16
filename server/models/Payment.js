@@ -7,6 +7,7 @@ const paymentSchema = new mongoose.Schema({
   paymentMethod: { type: String, enum: ['stripe', 'paypal'], required: true },
   transactionId: { type: String, required: true },
   status: { type: String, enum: ['pending', 'completed', 'failed'], default: 'pending' },
+  subscriptionType: { type: String, enum: ['monthly', 'annual'], default: 'annual' },
   createdAt: { type: Date, default: Date.now }
 });
 

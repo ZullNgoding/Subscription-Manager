@@ -126,8 +126,8 @@ const MainApp: React.FC = () => {
 
           {selectedClient ? (
             <div className="mt-6 space-y-6">
-              {activeTab === 'dashboard' && <DashboardTab client={selectedClient} savingsRecords={savingsRecords} />}
-              {activeTab === 'subscriptions' && <SubscriptionTab client={selectedClient} />}
+              {activeTab === 'dashboard' && <DashboardTab client={selectedClient} savingsRecords={savingsRecords} onClientUpdate={fetchData} />}
+              {activeTab === 'subscriptions' && <SubscriptionTab client={selectedClient} onClientUpdate={fetchData} />}
               {activeTab === 'savings' && <SavingsTab client={selectedClient} savingsRecords={savingsRecords} />}
             </div>
           ) : (

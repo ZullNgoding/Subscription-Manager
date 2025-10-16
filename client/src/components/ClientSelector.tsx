@@ -17,7 +17,7 @@ const ClientSelector: React.FC<ClientSelectorProps> = ({
   onUpgradeClick
 }) => {
   const isFreeUser = user?.subscriptionStatus === 'free';
-  const clientLimit = 2;
+  const clientLimit = isFreeUser ? 1 : 2;
   const canAddMoreClients = !isFreeUser || clients.length < clientLimit;
 
   return (
